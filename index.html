@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equation Soccer Shot – Solving Equations</title>
+  <style>
+    /* Basic page styling */
+    body {
+      margin: 0;
+      padding: 0;
+      /* Vibrant gradient background for added pizzazz */
+      background: linear-gradient(to bottom, #cfe9ff, #90caf9);
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      margin-top: 20px;
+      color: #324376;
+      font-size: 40px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    /* Machine container */
+    .machine-wrapper {
+      position: relative;
+      width: 700px;
+      height: 450px;
+      background: #f3f7fb;
+      border: 2px solid #333;
+      border-top: none;
+      border-radius: 0 0 6px 6px;
+      overflow: hidden;
+    }
+    /* Top bar with End Game button */
+    .machine-top {
+      width: 700px;
+      background: #e53935;
+      height: 60px;
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding-right: 20px;
+      box-sizing: border-box;
+      color: #fff;
+      font-weight: bold;
+      font-size: 20px;
+    }
+    .machine-top button {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    /* Ball element */
+    .ball {
+      position: absolute;
+      /* Position the ball near the bottom of the machine by default.  We will
+         adjust its vertical position dynamically in JavaScript when the game
+         starts. */
+      bottom: 10px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      /* Transparent background so the soccer ball SVG is visible */
+      background: transparent;
+      /* Use a moderate default transition for left/top changes when not dragging.  The
+         actual animation durations will be modified in the script when dragging
+         begins or ends.  Keeping the default shorter (0.6s) helps the ball feel
+         snappier when moving in response to category selections or drops. */
+      transition: left 0.6s ease, top 0.6s ease;
+      z-index: 5;
+    }
+
+    /* Make the soccer ball SVG fill the ball container */
+    .ball svg {
+      width: 100%;
+      height: 100%;
+      pointer-events: none; /* allow clicks to pass through if necessary */
+    }
+    /* Category buttons */
+    .categories {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+      background: #e53935;
+    }
+    .category {
+      padding: 10px 20px;
+      border-radius: 4px;
+      color: #333;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.3s ease;
+    }
+    .category:hover {
+      background: rgba(255,255,255,0.6);
+    }
+    /* Overlay for questions */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .question-box {
+      background: #fff;
+      padding: 20px 30px;
+      border-radius: 8px;
+      text-align: center;
+      width: 360px;
+      max-width: 90%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .question-box p {
+      font-size: 20px;
+      margin: 0 0 15px 0;
+    }
+    .question-box input {
+      width: 100%;
+      padding: 8px;
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+    .question-box button {
+      padding: 8px 16px;
+      font-size: 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      background: #007bff;
+      color: #fff;
+    }
+    /* Scoreboard */
+    .scoreboard {
+      margin-top: 20px;
+      display: flex;
+      width: 700px;
+      justify-content: space-around;
+    }
+    .team-score {
+      background: #1a237e;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 4px;
+      text-align: center;
+      width: 160px;
+    }
+    .team-score span {
+      font-size: 20px;
+      display: block;
+      margin-top: 6px;
+    }
+
+    /* Styles for score adjustment overlay controls */
+    #score-adjust-overlay #adjust-board div {
+      /* Center align children of each team column */
+      align-items: center;
+    }
+    #score-adjust-overlay #adjust-confirm {
+      /* Place the check near the bottom center of the screen so it is always visible */
+      position: absolute;
+      bottom: 10%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 60px;
+      cursor: pointer;
+      color: #4caf50;
+    }
+
+    /* Start Game button styling for a more playful look */
+    #start-game-btn {
+      background: #ff7043;
+      color: #fff;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+    #start-game-btn:hover {
+      background: #ff8a65;
+    }
+
+    /* Hoop styling: single hoop moves back and forth just above the category buttons */
+    #hoop {
+      position: absolute;
+      /* Position the hoop near the bottom of the play area, above the categories.  This will
+         be adjusted in JavaScript based on the machine height and category layout. */
+      top: 320px;
+      width: 80px;
+      height: 70px;
+      /* No transition here because the hoop will be moved via JavaScript animation */
+      box-sizing: border-box;
+      pointer-events: none; /* prevent mouse events */
+    }
+
+    /* Styled container for the intro screen to add visual appeal */
+    .intro-wrapper {
+      background: rgba(255, 255, 255, 0.8);
+      padding: 20px 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      margin-top: 40px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    <!-- Decorative soccer ball icon next to the title -->
+    <svg class="title-ball" width="40" height="40" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+      <!-- Outer circle for soccer ball -->
+      <circle cx="256" cy="256" r="248" fill="#ffffff" stroke="#000000" stroke-width="16" />
+      <!-- Complex path to draw a soccer ball pattern -->
+      <path fill="#000000" d="M255.03 33.813c-1.834-.007-3.664-.007-5.5.03-6.73.14-13.462.605-20.155 1.344.333.166.544.32.47.438L204.78 75.063l73.907 49.437-.125.188 70.625.28L371 79.282 342.844 52c-15.866-6.796-32.493-11.776-49.47-14.78-12.65-2.24-25.497-3.36-38.343-3.407zM190.907 88.25l-73.656 36.78-13.813 98.407 51.344 33.657 94.345-43.438 14.875-76.5-73.094-48.906zm196.344.344l-21.25 44.5 36.75 72.72 62.063 38.905 11.312-21.282c.225.143.45.403.656.75-.77-4.954-1.71-9.893-2.81-14.782-6.446-28.59-18.59-55.962-35.5-79.97-9.07-12.872-19.526-24.778-31.095-35.5l-20.125-5.342zm-302.656 23c-6.906 8.045-13.257 16.56-18.938 25.5-15.676 24.664-26.44 52.494-31.437 81.312C31.783 232.446 30.714 246.73 31 261l20.25 5.094 33.03-40.5L98.75 122.53l-14.156-10.936zm312.719 112.844l-55.813 44.75-3.47 101.093 39.626 21.126 77.188-49.594 4.406-78.75-.094.157-61.844-38.783zm-140.844 6.406l-94.033 43.312-1.218 76.625 89.155 57.376 68.938-36.437 3.437-101.75-66.28-39.126zm-224.22 49.75c.91 8.436 2.29 16.816 4.156 25.094 6.445 28.59 18.62 55.96 35.532 79.968 3.873 5.5 8.02 10.805 12.374 15.938l-9.374-48.156.124-.032-27.03-68.844-15.782-3.968zm117.188 84.844l-51.532 8.156 10.125 52.094c8.577 7.49 17.707 14.332 27.314 20.437 14.612 9.287 30.332 16.88 46.687 22.594l62.626-13.69-4.344-31.124-90.875-58.47zm302.437.5l-64.22 41.25-42 47.375 4.408 6.156c12.027-5.545 23.57-12.144 34.406-19.72 23.97-16.76 44.604-38.304 60.28-62.97 2.51-3.947 4.87-7.99 7.125-12.092zm-122.78 97.656l-79.94 9.625-25.968 5.655c26.993 4 54.717 3.044 81.313-2.813 9.412-2.072 18.684-4.79 27.75-8.062l-3.156-4.406z"/>
+    </svg>
+    Equation Soccer Shot
+  </h1>
+  <!-- Intro screen for selecting number of players -->
+  <div id="intro-screen" class="intro-wrapper">
+    <!-- Decorative basketball image at top of the intro screen -->
+    <img id="intro-image" src="basketball_bg.png" alt="Soccer" style="width:100%; max-height:150px; object-fit:cover; border-radius:8px; margin-bottom:15px;" />
+    <label for="num-players" style="font-size:18px; margin-right:5px;">Number of players:</label>
+    <input type="number" id="num-players" min="1" max="6" value="2" style="width:60px; padding:4px; font-size:16px;" />
+    <!-- Difficulty selector -->
+    <label for="difficulty-select" style="font-size:18px; margin-left:20px; margin-right:5px;">Difficulty:</label>
+    <select id="difficulty-select" style="padding:4px; font-size:16px;">
+      <option value="Easy">Easy</option>
+      <option value="Medium" selected>Medium</option>
+      <option value="Hard">Hard</option>
+    </select>
+    <button id="start-game-btn" style="margin-left:10px;">Start Game</button>
+    <!-- Game instructions for the players -->
+    <div id="instructions" style="margin-top:20px; max-width:700px; font-size:16px; color:#324376; line-height:1.4; margin-left:auto; margin-right:auto; text-align:left;">
+      <strong>How to Play:</strong><br>
+      • Enter the number of players (1–6) and click <em>Start Game</em>.<br>
+      • Choose a difficulty level (Easy, Medium, or Hard) to control how challenging the equations will be.<br>
+      • On your turn, you can drag the soccer ball left or right to choose a category or simply click a category button to position the ball automatically.<br>
+      • Click the soccer ball to kick it. Try to shoot it through the moving goal—an extra 50 points will be available to add on the score screen if you make the shot!<br>
+      • Solve the displayed equation. Correct answers add the category’s points to your team’s score; incorrect answers subtract them.<br>
+      • Teams alternate turns. Use <em>End Game</em> at any time to see final scores and return here.
+    </div>
+  </div>
+  <div class="machine-top" style="display:none;" id="machine-top">
+    <button id="end-game-btn">End Game</button>
+  </div>
+  <div class="machine-wrapper" id="machine" style="display:none;">
+    <div class="ball" id="ball">
+      <!-- Inline SVG to draw a soccer ball -->
+      <svg class="soccer-ball" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="256" cy="256" r="248" fill="#ffffff" stroke="#000000" stroke-width="16" />
+        <!-- Use a detailed soccer ball path for the classic pentagon/hexagon pattern -->
+        <path fill="#000000" d="M255.03 33.813c-1.834-.007-3.664-.007-5.5.03-6.73.14-13.462.605-20.155 1.344.333.166.544.32.47.438L204.78 75.063l73.907 49.437-.125.188 70.625.28L371 79.282 342.844 52c-15.866-6.796-32.493-11.776-49.47-14.78-12.65-2.24-25.497-3.36-38.343-3.407zM190.907 88.25l-73.656 36.78-13.813 98.407 51.344 33.657 94.345-43.438 14.875-76.5-73.094-48.906zm196.344.344l-21.25 44.5 36.75 72.72 62.063 38.905 11.312-21.282c.225.143.45.403.656.75-.77-4.954-1.71-9.893-2.81-14.782-6.446-28.59-18.59-55.962-35.5-79.97-9.07-12.872-19.526-24.778-31.095-35.5l-20.125-5.342zm-302.656 23c-6.906 8.045-13.257 16.56-18.938 25.5-15.676 24.664-26.44 52.494-31.437 81.312C31.783 232.446 30.714 246.73 31 261l20.25 5.094 33.03-40.5L98.75 122.53l-14.156-10.936zm312.719 112.844l-55.813 44.75-3.47 101.093 39.626 21.126 77.188-49.594 4.406-78.75-.094.157-61.844-38.783zm-140.844 6.406l-94.033 43.312-1.218 76.625 89.155 57.376 68.938-36.437 3.437-101.75-66.28-39.126zm-224.22 49.75c.91 8.436 2.29 16.816 4.156 25.094 6.445 28.59 18.62 55.96 35.532 79.968 3.873 5.5 8.02 10.805 12.374 15.938l-9.374-48.156.124-.032-27.03-68.844-15.782-3.968zm117.188 84.844l-51.532 8.156 10.125 52.094c8.577 7.49 17.707 14.332 27.314 20.437 14.612 9.287 30.332 16.88 46.687 22.594l62.626-13.69-4.344-31.124-90.875-58.47zm302.437.5l-64.22 41.25-42 47.375 4.408 6.156c12.027-5.545 23.57-12.144 34.406-19.72 23.97-16.76 44.604-38.304 60.28-62.97 2.51-3.947 4.87-7.99 7.125-12.092zm-122.78 97.656l-79.94 9.625-25.968 5.655c26.993 4 54.717 3.044 81.313-2.813 9.412-2.072 18.684-4.79 27.75-8.062l-3.156-4.406z" />
+      </svg>
+    </div>
+
+    <!-- Moving goal element: a single soccer goal that moves horizontally above the categories -->
+    <div id="hoop" style="left:0;">
+      <svg width="100" height="70" viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+        <!-- Goal frame -->
+        <rect x="5" y="10" width="90" height="45" fill="#c8e6c9" stroke="#388e3c" stroke-width="4" rx="2" ry="2" />
+        <!-- Vertical net lines -->
+        <line x1="15" y1="15" x2="15" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <line x1="30" y1="15" x2="30" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <line x1="45" y1="15" x2="45" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <line x1="60" y1="15" x2="60" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <line x1="75" y1="15" x2="75" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <line x1="90" y1="15" x2="90" y2="55" stroke="#2e7d32" stroke-width="2" />
+        <!-- Horizontal net lines -->
+        <line x1="10" y1="22" x2="95" y2="22" stroke="#2e7d32" stroke-width="2" />
+        <line x1="10" y1="31" x2="95" y2="31" stroke="#2e7d32" stroke-width="2" />
+        <line x1="10" y1="40" x2="95" y2="40" stroke="#2e7d32" stroke-width="2" />
+        <line x1="10" y1="49" x2="95" y2="49" stroke="#2e7d32" stroke-width="2" />
+      </svg>
+    </div>
+
+    <div class="categories" id="categories"></div>
+  </div>
+  <div class="scoreboard" id="scoreboard" style="display:none;"></div>
+  <!-- Score adjustment overlay: appears after each question to allow manual point adjustments -->
+  <div id="score-adjust-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:20; color:#fff; font-family:Arial, sans-serif;">
+    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; width:100%;">
+      <div style="font-size:32px; font-weight:bold; text-align:center; margin-bottom:20px; padding:0 20px;">Apply points to teams and click the check when finished</div>
+      <div id="adjust-board" style="display:flex; justify-content:center; align-items:flex-start; gap:40px; margin-bottom:30px;"></div>
+      <div id="adjust-confirm" style="cursor:pointer; font-size:48px; color:#4caf50;">✔</div>
+    </div>
+  </div>
+  <div class="overlay" id="overlay">
+    <div class="question-box">
+      <h2 id="question-heading" style="margin:0 0 10px 0;"></h2>
+      <p id="question-text" style="margin:0 0 15px 0;"></p>
+      <input type="text" id="answer-input" placeholder="Enter your answer">
+      <button id="submit-answer">Submit Answer</button>
+    </div>
+  </div>
+<script>
+(function() {
+  // Categories and corresponding question generators
+  const categories = [
+    { name: 'One-Step', points: 100, generator: generateOneStep },
+    { name: 'Two-Step', points: 200, generator: generateTwoStep },
+    { name: 'Variables on Both Sides', points: 300, generator: generateBothSides },
+    { name: 'Multi-Step', points: 400, generator: generateMultiStep },
+    { name: 'Word Problems', points: 500, generator: generateWordProblem }
+  ];
+
+  // DOM references
+  const ball = document.getElementById('ball');
+  const categoriesContainer = document.getElementById('categories');
+  const overlay = document.getElementById('overlay');
+  const questionTextEl = document.getElementById('question-text');
+  const questionHeadingEl = document.getElementById('question-heading');
+  const answerInput = document.getElementById('answer-input');
+  const submitAnswerBtn = document.getElementById('submit-answer');
+  const endGameBtn = document.getElementById('end-game-btn');
+  // Intro and scoreboard elements
+  const introScreen = document.getElementById('intro-screen');
+  const numPlayersInput = document.getElementById('num-players');
+  const startGameBtn = document.getElementById('start-game-btn');
+  const machineWrapper = document.getElementById('machine');
+  const machineTop = document.getElementById('machine-top');
+  const scoreboardContainer = document.getElementById('scoreboard');
+
+    // Difficulty selector
+    const difficultySelect = document.getElementById('difficulty-select');
+    let difficulty = 'Medium';
+
+    // Score adjustment overlay elements
+    const scoreAdjustOverlay = document.getElementById('score-adjust-overlay');
+    const adjustBoard = document.getElementById('adjust-board');
+    const adjustConfirm = document.getElementById('adjust-confirm');
+
+  // Reference to the single moving hoop
+  const hoop = document.getElementById('hoop');
+
+  // Music: simple game tune using the Web Audio API.  We create a global
+  // AudioContext and a function to play a short melody.  The melody uses
+  // square waves at different frequencies to produce a fun, retro sound.
+  const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+  /**
+   * Play a short, upbeat melody using an oscillator.  Each note is
+   * scheduled sequentially using the audio context's current time.  The
+   * gain is kept low so that the music is pleasant and not disruptive.
+   */
+  function playBackgroundMusic() {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    // Define a simple melody: frequencies in Hz with note durations in seconds.
+    const melody = [
+      { f: 392.0, d: 0.25 }, // G4
+      { f: 440.0, d: 0.25 }, // A4
+      { f: 523.25, d: 0.25 }, // C5
+      { f: 440.0, d: 0.5 }, // A4
+      { f: 659.25, d: 0.25 }, // E5
+      { f: 587.33, d: 0.25 }, // D5
+      { f: 523.25, d: 0.25 }, // C5
+      { f: 392.0, d: 0.5 }  // G4
+    ];
+    let start = now;
+    melody.forEach(note => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(note.f, start);
+      gain.gain.setValueAtTime(0.05, start);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(start);
+      osc.stop(start + note.d);
+      start += note.d;
+    });
+  }
+
+  // Game state
+  let currentTeam = 0;       // index of current team
+  let scores = [];           // dynamic array of scores
+  let numTeams = 2;          // number of players, default 2
+  let currentCorrectAnswer = null;
+  let currentPoints = 0;
+  let animating = false;
+
+    // Pending points to allocate after a question. When a question is answered, the
+    // computed point change (positive or negative) is stored here. The host then
+    // manually applies these points to teams using the score adjustment overlay.
+    let pendingPoints = 0;
+
+    /**
+     * Compute the vertical pixel position (top value) that places the ball near
+     * the bottom of the machine wrapper with a small margin.  This helper
+     * assumes the machine wrapper and ball have been rendered and sized.
+     */
+    function getBallBottomTop() {
+      return machineWrapper.clientHeight - ball.offsetHeight - 10;
+    }
+
+  // Bonus state: when the ball passes through the hoop on a drop, teams can earn bonus points
+  const BONUS_POINTS = 50;
+  let bonusAchieved = false;
+
+  // Hoop animation state
+  let hoopAnimInterval = null;
+
+  /**
+   * Starts the horizontal movement of the hoop.  The hoop moves back and forth across the
+   * width of the machine just above the category buttons.  This function computes the
+   * appropriate vertical position based on the layout and then begins a timer to update
+   * the hoop's horizontal position.  If an animation is already running, it will be
+   * cleared first.
+   */
+  function startHoopAnimation() {
+    // If an interval is already running, clear it
+    if (hoopAnimInterval !== null) {
+      clearInterval(hoopAnimInterval);
+      hoopAnimInterval = null;
+    }
+    // Determine vertical position: place hoop a fixed distance above the category container
+    // relative to the machine wrapper.  Use offsets to compute relative top.
+    const machineRect = machineWrapper.getBoundingClientRect();
+    const categoriesRect = categoriesContainer.getBoundingClientRect();
+    // Position the hoop just below the bottom edge of the categories bar
+    const verticalOffset = (categoriesRect.bottom - machineRect.top) + 5;
+    hoop.style.top = `${verticalOffset}px`;
+    // Initialize horizontal position and velocity
+    let pos = 0;
+    // Increase the speed of the hoop so it moves faster across the bottom
+    let velocity = 5; // pixels per frame (was 2)
+    // Start interval to move hoop left and right
+    hoopAnimInterval = setInterval(() => {
+      const maxX = machineWrapper.clientWidth - hoop.offsetWidth;
+      pos += velocity;
+      if (pos <= 0 || pos >= maxX) {
+        velocity = -velocity;
+        // Clamp position to bounds
+        pos = Math.max(0, Math.min(maxX, pos));
+      }
+      hoop.style.left = `${pos}px`;
+    }, 20);
+  }
+
+  // --- Draggable ball functionality ---
+  // Allow the player to drag the ball horizontally within the machine wrapper.  When dragging,
+  // only the horizontal position is updated and the ball stays near the top of the machine.
+  let isDraggingBall = false;
+  let dragOffsetX = 0;
+  ball.addEventListener('mousedown', (e) => {
+    // Ignore drag if the game hasn't started yet (machine not visible)
+    if (machineWrapper.style.display === 'none') return;
+    isDraggingBall = true;
+    const rect = ball.getBoundingClientRect();
+    dragOffsetX = e.clientX - rect.left;
+    // Disable transitions during dragging so the ball follows the pointer instantly
+    ball.style.transition = 'none';
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!isDraggingBall) return;
+    const machineRect = machineWrapper.getBoundingClientRect();
+    // Calculate new left position relative to the machine
+    let newLeft = e.clientX - machineRect.left - dragOffsetX;
+    const maxLeft = machineWrapper.clientWidth - ball.offsetWidth;
+    if (newLeft < 0) newLeft = 0;
+    if (newLeft > maxLeft) newLeft = maxLeft;
+    ball.style.left = `${newLeft}px`;
+  });
+  document.addEventListener('mouseup', () => {
+    isDraggingBall = false;
+    // Restore the default transition for subsequent animations
+    ball.style.transition = 'left 0.6s ease, top 0.6s ease';
+  });
+
+  // Touch support for dragging the ball on mobile devices
+  ball.addEventListener('touchstart', (e) => {
+    // Prevent the page from scrolling while dragging
+    e.preventDefault();
+    if (machineWrapper.style.display === 'none') return;
+    isDraggingBall = true;
+    const rect = ball.getBoundingClientRect();
+    dragOffsetX = e.touches[0].clientX - rect.left;
+    // Disable transitions during touch dragging
+    ball.style.transition = 'none';
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (!isDraggingBall) return;
+    e.preventDefault();
+    const machineRect = machineWrapper.getBoundingClientRect();
+    let newLeft = e.touches[0].clientX - machineRect.left - dragOffsetX;
+    const maxLeft = machineWrapper.clientWidth - ball.offsetWidth;
+    if (newLeft < 0) newLeft = 0;
+    if (newLeft > maxLeft) newLeft = maxLeft;
+    ball.style.left = `${newLeft}px`;
+  }, { passive: false });
+  document.addEventListener('touchend', (e) => {
+    if (isDraggingBall) {
+      isDraggingBall = false;
+      // Restore default transitions before dropping or next movement
+      ball.style.transition = 'left 0.6s ease, top 0.6s ease';
+      // If the overlay is not visible and no animation is in progress, drop the ball
+      if (overlay.style.display !== 'flex' && !animating) {
+        const idx = getBallCategoryIndex();
+        dropBallAtIndex(idx);
+      }
+    }
+  });
+
+  /**
+   * Determine which category index the ball is currently above based on its horizontal center.
+   * This helper divides the machine's width into equal segments corresponding to the number of
+   * categories and returns the index of the segment containing the ball.
+   */
+  function getBallCategoryIndex() {
+    const machineRect = machineWrapper.getBoundingClientRect();
+    const ballRect = ball.getBoundingClientRect();
+    const categoriesCount = categories.length;
+    const relativeCenterX = (ballRect.left + ballRect.width / 2) - machineRect.left;
+    const segmentWidth = machineWrapper.clientWidth / categoriesCount;
+    let idx = Math.floor(relativeCenterX / segmentWidth);
+    if (idx < 0) idx = 0;
+    if (idx >= categoriesCount) idx = categoriesCount - 1;
+    return idx;
+  }
+
+  /**
+   * Drop the ball from its current horizontal position and present the question for the
+   * category at the specified index.  The ball is not repositioned horizontally.
+   */
+  function dropBallAtIndex(index) {
+    if (animating) return;
+    animating = true;
+    // Compute bonus and potential rim bounce based on current hoop and ball positions
+    const hoopWidth = hoop.offsetWidth;
+    const hoopLeft = hoop.offsetLeft;
+    const hoopCenter = hoopLeft + hoopWidth / 2;
+    const ballCenter = ball.offsetLeft + ball.offsetWidth / 2;
+    // Clearance is the distance from hoop center where the ball fits entirely through the rim
+    // Add a small buffer to make swishes easier to achieve
+    const clearance = (hoopWidth - ball.offsetWidth) / 2 + 10;
+    const diff = ballCenter - hoopCenter;
+    // Swish if the ball's center is within the clearance of the hoop center
+    bonusAchieved = Math.abs(diff) <= clearance;
+    // Determine if the ball makes contact with the hoop (hits rim) but is not a swish
+    // Increase the rim contact zone slightly so near misses still register as rim hits
+    const hitsHoop = Math.abs(diff) <= (hoopWidth * 0.6);
+    // Calculate drop position relative to machine
+    // Compute the vertical drop position relative to the hoop: move the ball
+    // upward so that its bottom aligns just below the moving hoop.  Use the
+    // hoop's current offsetTop relative to the machine wrapper.
+    // Slightly overshoot the rim so the ball appears to pass through the net
+    const dropTop = hoop.offsetTop - ball.offsetHeight - 25;
+    // Compute horizontal displacement: if the shot is a swish, center the ball under the hoop
+    // so it appears to pass perfectly through.  Otherwise, if it hits the rim, bounce.
+    let finalLeft;
+    if (bonusAchieved) {
+      // Center the ball horizontally relative to the hoop to ensure a clean swish
+      finalLeft = hoopCenter - ball.offsetWidth / 2;
+    } else if (hitsHoop) {
+      // Apply a horizontal bounce away from the hoop
+      const bounceDistance = 60;
+      finalLeft = ball.offsetLeft + (ballCenter < hoopCenter ? -bounceDistance : bounceDistance);
+    } else {
+      // Keep the ball at its current horizontal position
+      finalLeft = ball.offsetLeft;
+    }
+    // Clamp the horizontal position to stay within machine bounds
+    const maxLeftBound = machineWrapper.clientWidth - ball.offsetWidth;
+    if (finalLeft < 0) finalLeft = 0;
+    if (finalLeft > maxLeftBound) finalLeft = maxLeftBound;
+    // Animate the ball: adjust left (center or bounce) and drop vertically
+    ball.style.left = `${finalLeft}px`;
+    ball.style.top = `${dropTop}px`;
+    setTimeout(() => {
+      askQuestion(categories[index]);
+      // Raise ball back down to the starting position near the bottom after question prompt
+      ball.style.top = `${getBallBottomTop()}px`;
+      // Keep horizontal position after bounce
+      setTimeout(() => {
+        animating = false;
+      }, 800);
+    }, 800);
+  }
+
+  // Handle ball mouse release: drop the ball when the user releases the mouse over the
+  // ball (regardless of whether a drag occurred).  If the overlay is visible or an
+  // animation is in progress, do nothing.  This makes clicking the ball intuitive to
+  // initiate a drop.
+  ball.addEventListener('mouseup', () => {
+    if (overlay.style.display === 'flex' || animating) return;
+    const idx = getBallCategoryIndex();
+    dropBallAtIndex(idx);
+  });
+
+  // Populate categories buttons
+  function renderCategories() {
+    categories.forEach((cat, idx) => {
+      const btn = document.createElement('div');
+      btn.className = 'category';
+      // Display the category name along with its point value for clarity
+      btn.textContent = `${cat.name} ${cat.points}`;
+      btn.style.background = getCategoryColor(idx);
+      btn.dataset.index = idx;
+      btn.addEventListener('click', () => selectCategory(idx));
+      categoriesContainer.appendChild(btn);
+    });
+
+  }
+
+  function getCategoryColor(i) {
+    const colors = ['#ffcc80', '#fff176', '#ff8abf', '#b2fab4', '#b39ddb'];
+    return colors[i % colors.length];
+  }
+
+  // Question generators
+  function generateOneStep() {
+    // Simple one-step equation: x + b = c or x - b = c
+    // Choose smaller or larger ranges based on difficulty
+    let xMin, xMax, bMin, bMax;
+    if (difficulty === 'Easy') {
+      // For easy level, avoid negatives: choose non‑negative values
+      xMin = 1; xMax = 10;
+      bMin = 0; bMax = 10;
+    } else if (difficulty === 'Hard') {
+      xMin = -20; xMax = 20;
+      bMin = -20; bMax = 20;
+    } else {
+      xMin = -15; xMax = 15;
+      bMin = -15; bMax = 15;
+    }
+    const x = getRandomInt(xMin, xMax);
+    const b = getRandomInt(bMin, bMax);
+    const c = x + b;
+    // If b is negative, display as subtraction
+    const bStr = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+    return { q: `x ${bStr} = ${c}`, a: x };
+  }
+  function generateTwoStep() {
+    // Simple two-step equation: a·x + b = c, solve for x
+    // Adjust ranges based on difficulty
+    let aMin, aMax, xMin, xMax, bMin, bMax;
+    if (difficulty === 'Easy') {
+      aMin = 1; aMax = 5;
+      // For easy level, avoid negatives for x and b
+      xMin = 0; xMax = 10;
+      bMin = 0; bMax = 10;
+    } else if (difficulty === 'Hard') {
+      aMin = 5; aMax = 15;
+      xMin = -20; xMax = 20;
+      bMin = -20; bMax = 20;
+    } else {
+      aMin = 2; aMax = 10;
+      xMin = -15; xMax = 15;
+      bMin = -15; bMax = 15;
+    }
+    const a = getRandomInt(aMin, aMax);
+    const x = getRandomInt(xMin, xMax);
+    const b = getRandomInt(bMin, bMax);
+    const c = a * x + b;
+    // Format equation without the multiplication sign
+    const bStr = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+    return { q: `${a}x ${bStr} = ${c}`, a: x };
+  }
+  function generateBothSides() {
+    // More complex: ax + b = cx + d; ensure solution is integer
+    // Adjust ranges for coefficients and solution based on difficulty
+    let aMin, aMax, cMin, cMax, xMin, xMax, bMin, bMax;
+    if (difficulty === 'Easy') {
+      aMin = 1; aMax = 5;
+      cMin = 1; cMax = 5;
+      // Avoid negatives for easy level
+      xMin = 1; xMax = 5;
+      bMin = 0; bMax = 10;
+    } else if (difficulty === 'Hard') {
+      aMin = 5; aMax = 12;
+      cMin = 5; cMax = 12;
+      xMin = -10; xMax = 10;
+      bMin = -20; bMax = 20;
+    } else {
+      aMin = 1; aMax = 10;
+      cMin = 1; cMax = 10;
+      xMin = -8; xMax = 8;
+      bMin = -15; bMax = 15;
+    }
+    let a = getRandomInt(aMin, aMax);
+    let c;
+    do {
+      c = getRandomInt(cMin, cMax);
+    } while (c === a);
+    const x = getRandomInt(xMin, xMax);
+    const b = getRandomInt(bMin, bMax);
+    let d = a * x + b - c * x;
+    // For easy difficulty, ensure the constant on the right side is non‑negative
+    if (difficulty === 'Easy') {
+      d = Math.abs(d);
+    }
+    // Format constants with proper signs
+    const bStr = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+    const dStr = d >= 0 ? `+ ${d}` : `- ${Math.abs(d)}`;
+    return { q: `${a}x ${bStr} = ${c}x ${dStr}`, a: x };
+  }
+  function generateMultiStep() {
+    /*
+     * Generate a multi-step equation that always has an integer solution for x.
+     * The previous implementation attempted to create equations of the form
+     *   a(x + b) = c(x − d)
+     * but chose random values for a, b, c, d and x independently.  In general,
+     * such equations do not have the chosen x as a solution, leading to
+     * incorrect answer checks.  To correct this, construct an equation
+     * algebraically around a randomly selected solution x.  One simple form
+     * is:
+     *   a(x + b) + c = d·x + e
+     * We choose random values for a, d, b and c, then compute e so that the
+     * equation is satisfied by the chosen x.  This ensures that the
+     * displayed equation is valid and that x is always the correct answer.
+     */
+    let aMin, aMax, dMin, dMax, xMin, xMax, bMin, bMax, cMin, cMax;
+    if (difficulty === 'Easy') {
+      // Use small positive coefficients and constants to avoid negative numbers.
+      aMin = 1; aMax = 4;
+      dMin = 1; dMax = 4;
+      xMin = 1; xMax = 5;
+      bMin = 0; bMax = 5;
+      cMin = 0; cMax = 10;
+    } else if (difficulty === 'Hard') {
+      // Allow negative and larger values for greater complexity.
+      aMin = 2; aMax = 7;
+      dMin = 2; dMax = 7;
+      xMin = -5; xMax = 5;
+      bMin = -10; bMax = 10;
+      cMin = -10; cMax = 10;
+    } else {
+      // Medium difficulty sits between Easy and Hard.
+      aMin = 1; aMax = 5;
+      dMin = 1; dMax = 5;
+      xMin = -4; xMax = 4;
+      bMin = -7; bMax = 7;
+      cMin = -7; cMax = 7;
+    }
+    // Randomly select values within the chosen ranges.
+    let a = getRandomInt(aMin, aMax);
+    let d;
+    // Ensure a and d are not equal to avoid trivial cancellation of x terms.
+    do {
+      d = getRandomInt(dMin, dMax);
+    } while (d === a);
+    const x = getRandomInt(xMin, xMax);
+    const b = getRandomInt(bMin, bMax);
+    const c = getRandomInt(cMin, cMax);
+    // Compute e so that the equation holds true for the chosen x.
+    // Starting from a(x + b) + c = d·x + e, solve for e:
+    // e = a(x + b) + c - d·x = (a - d)·x + a·b + c
+    const e = (a - d) * x + a * b + c;
+    // Format b, c, and e with explicit signs for display.  Use ± notation.
+    const formatConst = (n) => (n >= 0 ? `+ ${n}` : `- ${Math.abs(n)}`);
+    const bStr = formatConst(b);
+    const cStr = formatConst(c);
+    const eStr = formatConst(e);
+    const question = `${a}(x ${bStr}) ${cStr} = ${d}x ${eStr}`;
+    return { q: question, a: x };
+  }
+  function generateWordProblem() {
+    // Word problem: Simple translation to equation
+    // Adjust parameters based on difficulty
+    let xMin, xMax, applesMin, applesMax, pearsMin, pearsMax;
+    if (difficulty === 'Easy') {
+      xMin = 1; xMax = 5;
+      applesMin = 1; applesMax = 4;
+      pearsMin = 1; pearsMax = 4;
+    } else if (difficulty === 'Hard') {
+      xMin = 5; xMax = 15;
+      applesMin = 1; applesMax = 10;
+      pearsMin = 1; pearsMax = 10;
+    } else {
+      xMin = 1; xMax = 10;
+      applesMin = 1; applesMax = 5;
+      pearsMin = 1; pearsMax = 5;
+    }
+    const x = getRandomInt(xMin, xMax);
+    const apples = getRandomInt(applesMin, applesMax);
+    const pears = getRandomInt(pearsMin, pearsMax);
+    const total = apples * x + pears;
+    return { q: `If you have ${apples} bags of x apples each and ${pears} pears, you have ${total} pieces of fruit. How many apples are in each bag (value of x)?`, a: x };
+  }
+
+  function getRandomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+
+  // Handle category selection: animate claw and ask question
+  function selectCategory(index) {
+    if (animating) return;
+    animating = true;
+    const catButton = categoriesContainer.children[index];
+    const rect = catButton.getBoundingClientRect();
+    const machineRect = machineWrapper.getBoundingClientRect();
+    // Calculate target x position for the ball relative to the machine
+    const targetX = rect.left - machineRect.left + (rect.width - ball.offsetWidth) / 2;
+    // Before moving the ball, determine whether it will pass through the moving hoop.
+    // The hoop is continuously moving; compute its current center relative to the machine.
+    const hoopWidth = hoop.offsetWidth;
+    const hoopLeft = hoop.offsetLeft;
+    const hoopCenter = hoopLeft + hoopWidth / 2;
+    const ballCenter = targetX + ball.offsetWidth / 2;
+    // Award bonus if the ball's horizontal position falls within 50% of the hoop width.  A
+    // slightly larger window makes swishes more achievable and visually satisfying.
+    bonusAchieved = Math.abs(ballCenter - hoopCenter) <= (hoopWidth * 0.5);
+    // If bonus is achieved, gently adjust the ball's horizontal position to center it under the hoop.
+    // This makes the shot appear to pass through the hoop rather than grazing the rim.
+    let finalX;
+    if (bonusAchieved) {
+      finalX = hoopCenter - ball.offsetWidth / 2;
+    } else {
+      finalX = targetX;
+    }
+    // Clamp the horizontal position to the bounds of the machine
+    const maxLeftBound = machineWrapper.clientWidth - ball.offsetWidth;
+    if (finalX < 0) finalX = 0;
+    if (finalX > maxLeftBound) finalX = maxLeftBound;
+    // Move ball horizontally above the category (or hoop center)
+    ball.style.left = `${finalX}px`;
+    // After horizontal move completes, drop ball
+    setTimeout(() => {
+      // Compute a drop position so the ball moves upward and passes through the hoop.
+      // Use the hoop's current offsetTop relative to the machine wrapper.  Position the
+      // ball so its bottom aligns just below the hoop.
+      // Slightly overshoot the rim so the ball appears to pass through the net
+      const dropTop = hoop.offsetTop - ball.offsetHeight - 25;
+      ball.style.top = `${dropTop}px`;
+      // After drop, show question
+      setTimeout(() => {
+        askQuestion(categories[index]);
+        // Return ball back down to the starting position near the bottom
+        ball.style.top = `${getBallBottomTop()}px`;
+        // Once returned, allow new selection
+        setTimeout(() => { animating = false; }, 800);
+      }, 800);
+    }, 800);
+  }
+
+  // Ask a question from the selected category
+  function askQuestion(category) {
+    const { q, a } = category.generator();
+    currentCorrectAnswer = a;
+    currentPoints = category.points || 100;
+    // Set the heading with category name and point value
+    questionHeadingEl.textContent = `${category.name} - ${currentPoints}`;
+    questionTextEl.textContent = q;
+    answerInput.value = '';
+    overlay.style.display = 'flex';
+    answerInput.focus();
+  }
+
+  // Handle answer submission
+  submitAnswerBtn.addEventListener('click', () => {
+    const userVal = parseFloat(answerInput.value.trim());
+    if (isNaN(userVal)) {
+      alert('Please enter a numeric answer.');
+      return;
+    }
+    // Determine point change based on correctness and bonus
+    if (Math.abs(userVal - currentCorrectAnswer) < 1e-5) {
+      // Correct: start with base points and add bonus if achieved
+      pendingPoints = currentPoints;
+      if (bonusAchieved) {
+        pendingPoints += BONUS_POINTS;
+      }
+      if (bonusAchieved) {
+        alert(`Correct! You scored a bonus of ${BONUS_POINTS} points!`);
+      } else {
+        alert('Correct!');
+      }
+    } else {
+      // Incorrect: subtract base points
+      pendingPoints = -currentPoints;
+      alert(`Incorrect. The correct answer was ${currentCorrectAnswer}.`);
+    }
+    // Reset bonus state after question is answered
+    bonusAchieved = false;
+    // Hide question overlay
+    overlay.style.display = 'none';
+    // Show the score adjustment overlay
+    showScoreAdjustOverlay();
+  });
+
+  // Render scoreboard based on number of teams
+  function renderScoreboard() {
+    // Clear existing elements
+    scoreboardContainer.innerHTML = '';
+    for (let i = 0; i < numTeams; i++) {
+      const item = document.createElement('div');
+      item.className = 'team-score';
+      item.id = `team-${i}`;
+      item.innerHTML = `Team ${i + 1}<span id="score-${i}">${scores[i]}</span>`;
+      scoreboardContainer.appendChild(item);
+    }
+  }
+
+  // Update scoreboard UI
+  function updateScores() {
+    for (let i = 0; i < scores.length; i++) {
+      const span = document.getElementById(`score-${i}`);
+      if (span) span.textContent = scores[i];
+    }
+  }
+
+  // End game resets state
+  endGameBtn.addEventListener('click', () => {
+    if (confirm('Are you sure you want to end the game? This will finish the current round and return to the main screen.')) {
+      // Build final score summary
+      let summary = 'Final Scores:\n';
+      for (let i = 0; i < scores.length; i++) {
+        summary += `Team ${i + 1}: ${scores[i]}\n`;
+      }
+      alert(summary);
+      // Reset scores and game state
+      scores = new Array(numTeams).fill(0);
+      updateScores();
+      currentTeam = 0;
+      // Hide game and show intro screen
+      machineWrapper.style.display = 'none';
+      machineTop.style.display = 'none';
+      scoreboardContainer.style.display = 'none';
+      introScreen.style.display = 'block';
+      // Hide any question overlay that might be open
+      overlay.style.display = 'none';
+      // Hide score adjustment overlay as well
+      scoreAdjustOverlay.style.display = 'none';
+      pendingPoints = 0;
+      // Stop hoop animation
+      if (hoopAnimInterval !== null) {
+        clearInterval(hoopAnimInterval);
+        hoopAnimInterval = null;
+      }
+      // Reset ball position and height
+      ball.style.left = '0px';
+      // Reset ball to the bottom of the machine
+      ball.style.top = `${getBallBottomTop()}px`;
+    }
+  });
+
+  /**
+   * Render the score adjustment board with plus and minus controls for each team.
+   * Each click of the plus button adds the pendingPoints to that team's score.
+   * Each click of the minus button subtracts pendingPoints from that team's score.
+   */
+  function renderAdjustBoard() {
+    adjustBoard.innerHTML = '';
+    for (let i = 0; i < scores.length; i++) {
+      const container = document.createElement('div');
+      container.style.display = 'flex';
+      container.style.flexDirection = 'column';
+      container.style.alignItems = 'center';
+      container.style.gap = '6px';
+      // Plus button
+      const plusBtn = document.createElement('div');
+      plusBtn.textContent = '+';
+      plusBtn.style.fontSize = '36px';
+      plusBtn.style.cursor = 'pointer';
+      plusBtn.style.background = '#4caf50';
+      plusBtn.style.color = '#fff';
+      plusBtn.style.width = '40px';
+      plusBtn.style.height = '40px';
+      plusBtn.style.display = 'flex';
+      plusBtn.style.alignItems = 'center';
+      plusBtn.style.justifyContent = 'center';
+      plusBtn.style.borderRadius = '50%';
+      plusBtn.addEventListener('click', () => {
+        // Always add the absolute value of pendingPoints
+        const change = Math.abs(pendingPoints);
+        scores[i] += change;
+        renderAdjustBoard();
+        updateScores();
+      });
+      // Minus button
+      const minusBtn = document.createElement('div');
+      minusBtn.textContent = '−';
+      minusBtn.style.fontSize = '36px';
+      minusBtn.style.cursor = 'pointer';
+      minusBtn.style.background = '#e53935';
+      minusBtn.style.color = '#fff';
+      minusBtn.style.width = '40px';
+      minusBtn.style.height = '40px';
+      minusBtn.style.display = 'flex';
+      minusBtn.style.alignItems = 'center';
+      minusBtn.style.justifyContent = 'center';
+      minusBtn.style.borderRadius = '50%';
+      minusBtn.addEventListener('click', () => {
+        // Always subtract the absolute value of pendingPoints
+        const change = Math.abs(pendingPoints);
+        scores[i] -= change;
+        renderAdjustBoard();
+        updateScores();
+      });
+      // Score display
+      const scoreDisplay = document.createElement('div');
+      scoreDisplay.textContent = `Team ${i + 1}: ${scores[i]}`;
+      scoreDisplay.style.fontSize = '18px';
+      scoreDisplay.style.fontWeight = 'bold';
+      // Allow manual editing of the team's score by clicking the text.  When clicked,
+      // prompt the host for a new score and update the data and displays accordingly.
+      scoreDisplay.style.cursor = 'pointer';
+      scoreDisplay.addEventListener('click', () => {
+        const input = prompt(`Enter new score for Team ${i + 1}:`, scores[i]);
+        if (input !== null) {
+          const val = parseInt(input);
+          if (!isNaN(val)) {
+            scores[i] = val;
+            renderAdjustBoard();
+            updateScores();
+          }
+        }
+      });
+      // Append elements
+      container.appendChild(plusBtn);
+      container.appendChild(minusBtn);
+      container.appendChild(scoreDisplay);
+      adjustBoard.appendChild(container);
+    }
+  }
+
+  /**
+   * Show the score adjustment overlay.  Called after a question is answered to allow
+   * manual allocation of pendingPoints to any team.  Rendering occurs every time to
+   * reflect current scores.
+   */
+  function showScoreAdjustOverlay() {
+    renderAdjustBoard();
+    scoreAdjustOverlay.style.display = 'block';
+  }
+
+  /**
+   * Hide the score adjustment overlay and move to the next team's turn.  Reset
+   * pendingPoints so it does not carry over to the next question.
+   */
+  function hideScoreAdjustOverlay() {
+    // Hide the overlay
+    scoreAdjustOverlay.style.display = 'none';
+    // Capture the team that just answered before resetting points and switching turn
+    const answeredTeam = currentTeam;
+    pendingPoints = 0;
+    // Maybe trigger a bonus round for the answering team
+    maybeTriggerBonus(answeredTeam);
+    // Advance to the next team
+    currentTeam = (currentTeam + 1) % numTeams;
+  }
+
+  // Confirm click handler: hide the overlay and proceed to next team
+  adjustConfirm.addEventListener('click', () => {
+    hideScoreAdjustOverlay();
+  });
+
+  /**
+   * Randomly trigger a bonus round for a team.  With a fixed probability, the
+   * answering team is given a rapid-fire challenge of one-step equations.  If
+   * they answer all questions correctly, they earn a fixed bonus.
+   * @param {number} teamIndex - index of the team to receive the bonus opportunity
+   */
+  function maybeTriggerBonus(teamIndex) {
+    // 25% chance to trigger a bonus round
+    const chance = 0.25;
+    if (Math.random() < chance) {
+      runBonusRound(teamIndex);
+    }
+  }
+
+  /**
+   * Conduct a rapid-fire bonus round for the specified team.  The player must
+   * answer three simple one-step equations in a row.  If all answers are
+   * correct, award a bonus to their score.  Alerts are used for simplicity.
+   * @param {number} teamIndex - index of the team attempting the bonus round
+   */
+  function runBonusRound(teamIndex) {
+    alert('Bonus Round! Answer three one-step equations correctly to earn 100 bonus points.');
+    let correctCount = 0;
+    const questionsToAnswer = 3;
+    for (let i = 0; i < questionsToAnswer; i++) {
+      const { q, a } = generateOneStep();
+      const userInput = prompt(`Bonus Question ${i + 1}: ${q}`);
+      if (userInput === null) {
+        // User cancelled; end bonus round early
+        alert('Bonus round cancelled.');
+        return;
+      }
+      const userVal = parseFloat(userInput.trim());
+      if (!isNaN(userVal) && Math.abs(userVal - a) < 1e-5) {
+        correctCount++;
+      } else {
+        alert('Incorrect answer. Bonus round ended.');
+        return;
+      }
+    }
+    if (correctCount === questionsToAnswer) {
+      const bonus = 100;
+      scores[teamIndex] += bonus;
+      updateScores();
+      alert(`Congratulations! You answered all bonus questions correctly and earn ${bonus} bonus points!`);
+    }
+  }
+
+  // Initialize
+  // Start game setup: render categories
+  renderCategories();
+  // Show intro screen and set up start game handler
+  startGameBtn.addEventListener('click', () => {
+    const numVal = parseInt(numPlayersInput.value.trim(), 10);
+    if (isNaN(numVal) || numVal <= 0) {
+      alert('Please enter a positive integer for the number of players.');
+      return;
+    }
+    numTeams = numVal;
+    scores = new Array(numTeams).fill(0);
+    currentTeam = 0;
+    renderScoreboard();
+    updateScores();
+
+    // Capture selected difficulty level
+    difficulty = difficultySelect.value;
+    // Hide intro and show game
+    introScreen.style.display = 'none';
+    machineTop.style.display = 'flex';
+    machineWrapper.style.display = 'block';
+    scoreboardContainer.style.display = 'flex';
+
+    // Resume the audio context and play background music once at the start of the game.
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().then(() => {
+        playBackgroundMusic();
+      });
+    } else {
+      playBackgroundMusic();
+    }
+
+    // Position the ball at the bottom of the machine on game start
+    ball.style.left = '0px';
+    ball.style.top = `${getBallBottomTop()}px`;
+    // Start the hoop animation now that the machine and categories are visible
+    startHoopAnimation();
+  });
+})();
+</script>
+</body>
+</html>
